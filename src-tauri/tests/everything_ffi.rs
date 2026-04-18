@@ -12,3 +12,12 @@ fn loads_everything_dll() {
     let result = EverythingDll::load(dll_path());
     assert!(result.is_ok(), "DLL load failed: {:?}", result.err());
 }
+
+#[test]
+fn simple_query_returns_results() {
+    let dll = EverythingDll::load(dll_path()).expect("load DLL");
+    dll.set_search("notepad").expect("set search");
+    dll.query(true).expect("query");
+    let count = dll.num_results();
+    assert!(count > 0, "expected at least one result for 'notepad'");
+}

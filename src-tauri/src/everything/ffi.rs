@@ -3,7 +3,7 @@
 //! All functions are unsafe — callers must ensure the DLL is loaded
 //! and Everything service is running.
 
-use libloading::Library;
+use libloading::{Library, Symbol};
 use std::path::Path;
 use thiserror::Error;
 
@@ -11,16 +11,53 @@ use thiserror::Error;
 pub enum FfiError {
     #[error("failed to load Everything DLL: {0}")]
     LoadFailed(#[from] libloading::Error),
+    #[error("query call to Everything failed")]
+    QueryFailed,
 }
 
+type SetSearchWFn = unsafe extern "system" fn(*const u16);
+type QueryWFn = unsafe extern "system" fn(i32) -> i32;
+type GetNumResultsFn = unsafe extern "system" fn() -> u32;
+
 pub struct EverythingDll {
+    /// Keeps the DLL loaded for the lifetime of this struct.
+    /// All raw function pointers below are valid only while this field lives.
     _lib: Library,
+    set_search_w: SetSearchWFn,
+    query_w: QueryWFn,
+    get_num_results: GetNumResultsFn,
 }
 
 impl EverythingDll {
-    /// Load Everything.dll from the given path.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, FfiError> {
-        let lib = unsafe { Library::new(path.as_ref())? };
-        Ok(Self { _lib: lib })
+        unsafe {
+            let lib = Library::new(path.as_ref())?;
+            let set_search_w: Symbol<SetSearchWFn> = lib.get(b"Everything_SetSearchW\0")?;
+            let query_w: Symbol<QueryWFn> = lib.get(b"Everything_QueryW\0")?;
+            let get_num_results: Symbol<GetNumResultsFn> = lib.get(b"Everything_GetNumResults\0")?;
+            let set_search_w = *set_search_w;
+            let query_w = *query_w;
+            let get_num_results = *get_num_results;
+            Ok(Self { _lib: lib, set_search_w, query_w, get_num_results })
+        }
+    }
+
+    pub fn set_search(&self, query: &str) -> Result<(), FfiError> {
+        let wide: Vec<u16> = query.encode_utf16().chain(std::iter::once(0)).collect();
+        unsafe { (self.set_search_w)(wide.as_ptr()); }
+        Ok(())
+    }
+
+    pub fn query(&self, wait: bool) -> Result<(), FfiError> {
+        let result = unsafe { (self.query_w)(if wait { 1 } else { 0 }) };
+        if result == 0 {
+            Err(FfiError::QueryFailed)
+        } else {
+            Ok(())
+        }
+    }
+
+    pub fn num_results(&self) -> u32 {
+        unsafe { (self.get_num_results)() }
     }
 }
