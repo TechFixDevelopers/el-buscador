@@ -1,3 +1,9 @@
+pub mod everything;
+pub mod search;
+pub mod providers;
+pub mod launcher;
+pub mod hotkey;
+
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 fn greet(name: &str) -> String {
