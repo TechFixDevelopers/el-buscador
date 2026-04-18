@@ -18,6 +18,7 @@ pub enum FfiError {
 type SetSearchWFn = unsafe extern "system" fn(*const u16);
 type QueryWFn = unsafe extern "system" fn(i32) -> i32;
 type GetNumResultsFn = unsafe extern "system" fn() -> u32;
+type GetResultFullPathNameWFn = unsafe extern "system" fn(u32, *mut u16, u32) -> u32;
 
 pub struct EverythingDll {
     /// Keeps the DLL loaded for the lifetime of this struct.
@@ -26,6 +27,7 @@ pub struct EverythingDll {
     set_search_w: SetSearchWFn,
     query_w: QueryWFn,
     get_num_results: GetNumResultsFn,
+    get_result_full_path_w: GetResultFullPathNameWFn,
 }
 
 impl EverythingDll {
@@ -35,10 +37,13 @@ impl EverythingDll {
             let set_search_w: Symbol<SetSearchWFn> = lib.get(b"Everything_SetSearchW\0")?;
             let query_w: Symbol<QueryWFn> = lib.get(b"Everything_QueryW\0")?;
             let get_num_results: Symbol<GetNumResultsFn> = lib.get(b"Everything_GetNumResults\0")?;
+            let get_result_full_path_w: Symbol<GetResultFullPathNameWFn> =
+                lib.get(b"Everything_GetResultFullPathNameW\0")?;
             let set_search_w = *set_search_w;
             let query_w = *query_w;
             let get_num_results = *get_num_results;
-            Ok(Self { _lib: lib, set_search_w, query_w, get_num_results })
+            let get_result_full_path_w = *get_result_full_path_w;
+            Ok(Self { _lib: lib, set_search_w, query_w, get_num_results, get_result_full_path_w })
         }
     }
 
@@ -59,5 +64,17 @@ impl EverythingDll {
 
     pub fn num_results(&self) -> u32 {
         unsafe { (self.get_num_results)() }
+    }
+
+    pub fn result_full_path(&self, index: u32) -> Result<String, FfiError> {
+        let mut buf = vec![0u16; 1024];
+        let written = unsafe {
+            (self.get_result_full_path_w)(index, buf.as_mut_ptr(), buf.len() as u32)
+        };
+        if written == 0 {
+            return Err(FfiError::QueryFailed);
+        }
+        let path = String::from_utf16_lossy(&buf[..written as usize]);
+        Ok(path)
     }
 }

@@ -21,3 +21,14 @@ fn simple_query_returns_results() {
     let count = dll.num_results();
     assert!(count > 0, "expected at least one result for 'notepad'");
 }
+
+#[test]
+fn retrieves_result_full_paths() {
+    let dll = EverythingDll::load(dll_path()).expect("load DLL");
+    dll.set_search("notepad.exe").expect("set search");
+    dll.query(true).expect("query");
+    let count = dll.num_results();
+    assert!(count > 0);
+    let path = dll.result_full_path(0).expect("get result");
+    assert!(path.to_lowercase().contains("notepad.exe"), "path was: {}", path);
+}
