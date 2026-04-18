@@ -13,6 +13,8 @@ pub enum FfiError {
     LoadFailed(#[from] libloading::Error),
     #[error("query call to Everything failed")]
     QueryFailed,
+    #[error("failed to retrieve result path for index {0}")]
+    ResultFailed(u32),
 }
 
 type SetSearchWFn = unsafe extern "system" fn(*const u16);
@@ -20,6 +22,7 @@ type QueryWFn = unsafe extern "system" fn(i32) -> i32;
 type GetNumResultsFn = unsafe extern "system" fn() -> u32;
 type GetResultFullPathNameWFn = unsafe extern "system" fn(u32, *mut u16, u32) -> u32;
 
+#[derive(Debug)]
 pub struct EverythingDll {
     /// Keeps the DLL loaded for the lifetime of this struct.
     /// All raw function pointers below are valid only while this field lives.
@@ -72,7 +75,7 @@ impl EverythingDll {
             (self.get_result_full_path_w)(index, buf.as_mut_ptr(), buf.len() as u32)
         };
         if written == 0 {
-            return Err(FfiError::QueryFailed);
+            return Err(FfiError::ResultFailed(index));
         }
         let path = String::from_utf16_lossy(&buf[..written as usize]);
         Ok(path)

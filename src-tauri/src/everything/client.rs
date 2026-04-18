@@ -20,6 +20,7 @@ pub struct FileHit {
     pub name: String,
 }
 
+#[derive(Debug)]
 pub struct EverythingClient {
     dll: EverythingDll,
 }
@@ -36,7 +37,8 @@ impl EverythingClient {
         }
         self.dll.set_search(query)?;
         self.dll.query(true)?;
-        let count = self.dll.num_results().min(limit as u32);
+        let cap = limit.min(u32::MAX as usize) as u32;
+        let count = self.dll.num_results().min(cap);
         let mut hits = Vec::with_capacity(count as usize);
         for i in 0..count {
             let path = self.dll.result_full_path(i)?;
