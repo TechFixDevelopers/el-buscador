@@ -1,0 +1,53 @@
+; elBuscador custom NSIS install hooks.
+;
+; Runs as part of tauri-bundler's auto-generated installer. The macros
+; NSIS_HOOK_PREINSTALL and NSIS_HOOK_POSTINSTALL are reserved by
+; tauri-bundler for third-party extension.
+
+!include "LogicLib.nsh"
+
+!macro NSIS_HOOK_PREINSTALL
+  ; --- Probe the registry for an existing Everything install.
+  Var /GLOBAL EverythingAlreadyInstalled
+  StrCpy $EverythingAlreadyInstalled "0"
+
+  ; HKLM: machine-wide
+  ReadRegStr $0 HKLM "SOFTWARE\Everything" "InstallLocation"
+  ${If} $0 != ""
+    StrCpy $EverythingAlreadyInstalled "1"
+  ${EndIf}
+
+  ; HKCU: per-user
+  ${If} $EverythingAlreadyInstalled == "0"
+    ReadRegStr $0 HKCU "SOFTWARE\Everything" "InstallLocation"
+    ${If} $0 != ""
+      StrCpy $EverythingAlreadyInstalled "1"
+    ${EndIf}
+  ${EndIf}
+
+  ${If} $EverythingAlreadyInstalled == "1"
+    DetailPrint "Everything ya esta instalado - se omite la instalacion."
+  ${Else}
+    DetailPrint "Instalando Everything (motor de busqueda)..."
+
+    ; The bundled EXE is shipped under <install_dir>\installers\ by tauri-bundler
+    ; because we declared it in tauri.conf.json's resources. At this point in
+    ; the installer flow, files have NOT been copied yet, so we extract it to
+    ; a temp path and execute.
+
+    SetOutPath "$PLUGINSDIR"
+    File "/oname=Everything-Setup.exe" "${PROJECT_DIR}\installers\Everything-Setup.exe"
+
+    ; /S = silent install. ExecWait blocks until Everything's installer finishes.
+    ExecWait '"$PLUGINSDIR\Everything-Setup.exe" /S' $0
+    ${If} $0 != 0
+      MessageBox MB_OK|MB_ICONEXCLAMATION "La instalacion automatica de Everything fallo (codigo $0). elBuscador igual se instalara, pero tendras que instalar Everything manualmente desde https://www.voidtools.com/."
+    ${EndIf}
+
+    Delete "$PLUGINSDIR\Everything-Setup.exe"
+  ${EndIf}
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  ; Reserved for future use (e.g. warming the Everything service). No-op for MVP.
+!macroend
