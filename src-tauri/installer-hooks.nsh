@@ -7,6 +7,12 @@
 !include "LogicLib.nsh"
 
 !macro NSIS_HOOK_PREINSTALL
+  ; Derive the src-tauri source directory at NSIS compile-time from the known
+  ; MAINBINARYSRCPATH constant (set by tauri-bundler before invoking makensis).
+  ; MAINBINARYSRCPATH = <src-tauri>\target\release\<binary>.exe
+  ; We strip the trailing \target\release\<binary>.exe to get <src-tauri>.
+  !searchreplace SRCTAURI_DIR "${MAINBINARYSRCPATH}" "\target\release\elbuscador.exe" ""
+
   ; --- Probe the registry for an existing Everything install.
   Var /GLOBAL EverythingAlreadyInstalled
   StrCpy $EverythingAlreadyInstalled "0"
@@ -33,10 +39,10 @@
     ; The bundled EXE is shipped under <install_dir>\installers\ by tauri-bundler
     ; because we declared it in tauri.conf.json's resources. At this point in
     ; the installer flow, files have NOT been copied yet, so we extract it to
-    ; a temp path and execute.
+    ; a temp path and execute from the source tree (compile-time File command).
 
     SetOutPath "$PLUGINSDIR"
-    File "/oname=Everything-Setup.exe" "${PROJECT_DIR}\installers\Everything-Setup.exe"
+    File "/oname=Everything-Setup.exe" "${SRCTAURI_DIR}\installers\Everything-Setup.exe"
 
     ; /S = silent install. ExecWait blocks until Everything's installer finishes.
     ExecWait '"$PLUGINSDIR\Everything-Setup.exe" /S' $0
