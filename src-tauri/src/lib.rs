@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod everything;
+pub mod frequency;
 pub mod search;
 pub mod providers;
 pub mod launcher;
