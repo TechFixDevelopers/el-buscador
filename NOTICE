@@ -1,0 +1,20 @@
+elBuscador
+Copyright 2026 Carlos Carabajal / TechFixDevelopers
+
+This product includes software developed by Carlos Carabajal.
+
+## Third-party software
+
+This project integrates with the following third-party software, distributed
+under their own licenses:
+
+- Everything (voidtools) — freeware. Distributed under the voidtools license.
+  Only the SDK DLL (`Everything64.dll`) is redistributed to allow the launcher
+  to talk to the Everything service at runtime. The silent installer shipped
+  in our NSIS installer is the unmodified `Everything-Setup.exe` from
+  https://www.voidtools.com/ and is used solely to chain-install Everything
+  on end-user machines that do not yet have it.
+
+  voidtools' Everything remains the property of voidtools. Users who do not
+  wish to install or use Everything should not install elBuscador, since the
+  launcher requires Everything to function.
