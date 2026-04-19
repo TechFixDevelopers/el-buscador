@@ -33,13 +33,32 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
+    "category": "Utility",
+    "shortDescription": "Launcher estilo Spotlight para Windows",
+    "longDescription": "elBuscador combina la UX de PowerToys Run con el motor de búsqueda de Everything para encontrar archivos y aplicaciones al instante con un atajo global.",
+    "copyright": "Copyright 2026 Carlos Carabajal",
+    "publisher": "Carlos Carabajal",
+    "homepage": "https://github.com/carloscarabajal/elBuscador",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": [
+      "native/Everything64.dll",
+      "installers/Everything-Setup.exe"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "displayLanguageSelector": false,
+        "languages": ["Spanish", "English"],
+        "installerHooks": "installer-hooks.nsh"
+      }
+    }
   }
 }
