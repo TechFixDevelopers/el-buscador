@@ -8,12 +8,18 @@ pub mod launcher;
 pub mod hotkey;
 pub mod state;
 
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartManagerExt};
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     env_logger::init();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![]),
+        ))
         .setup(|app| {
             use std::sync::Arc;
             use crate::providers::files::FileProvider;
@@ -86,6 +92,16 @@ pub fn run() {
                     }
                 })
                 .build(app)?;
+
+            // Enable autostart on first launch. No-op if already enabled.
+            let autostart = app.autolaunch();
+            if let Ok(false) = autostart.is_enabled() {
+                if let Err(e) = autostart.enable() {
+                    log::warn!("autostart enable failed: {e}");
+                } else {
+                    log::info!("autostart enabled");
+                }
+            }
 
             Ok(())
         })
