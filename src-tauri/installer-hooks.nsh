@@ -55,5 +55,14 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  ; Reserved for future use (e.g. warming the Everything service). No-op for MVP.
+  ; Copy Everything64.dll into the install directory's native/ subfolder.
+  ; We bypass tauri-bundler's bundle.resources mechanism because it was failing
+  ; with "Error abriendo archivo para escritura" on the user's machine when
+  ; NSIS tried to extract to its temp scratch directory.
+  ; SRCTAURI_DIR was already defined in PREINSTALL via !searchreplace.
+  ; We re-derive it here because !macroend closes the scope.
+  !searchreplace SRCTAURI_DIR_POST "${MAINBINARYSRCPATH}" "\target\release\elbuscador.exe" ""
+
+  SetOutPath "$INSTDIR\native"
+  File "${SRCTAURI_DIR_POST}\native\Everything64.dll"
 !macroend

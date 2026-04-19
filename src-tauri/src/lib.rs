@@ -33,17 +33,17 @@ pub fn run() {
             use tokio::sync::Mutex;
             use tauri::Manager;
 
-            // Bundled path (release) → fallback to project-relative path (dev).
-            // resource_dir() returns Result<PathBuf> in Tauri 2; .ok() gives Option<PathBuf>.
-            let resource_dll = app.path()
-                .resource_dir()
+            // Production: DLL lives next to the exe in native/ (placed by NSIS hook).
+            // Dev: fall back to CARGO_MANIFEST_DIR/native/ where the file sits on disk.
+            let exe_dll = std::env::current_exe()
                 .ok()
-                .map(|r| r.join("native").join("Everything64.dll"))
+                .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+                .map(|d| d.join("native").join("Everything64.dll"))
                 .filter(|p| p.exists());
             let dev_dll = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("native")
                 .join("Everything64.dll");
-            let dll_path = resource_dll.unwrap_or(dev_dll);
+            let dll_path = exe_dll.unwrap_or(dev_dll);
 
             let icons = Arc::new(crate::icons::IconCache::new());
 
