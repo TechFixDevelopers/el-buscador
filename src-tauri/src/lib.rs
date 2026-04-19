@@ -54,6 +54,16 @@ pub fn run() {
 
             app.manage(AppState { session, executor, frequency, frequency_path });
 
+            use window_vibrancy::apply_acrylic;
+
+            if let Some(win) = app.get_webview_window("main") {
+                // Tint: near-black translucent — matches dark theme. On light theme we still
+                // look OK because acrylic composites with the desktop behind it.
+                if let Err(e) = apply_acrylic(&win, Some((18, 18, 18, 125))) {
+                    log::warn!("apply_acrylic failed: {e}. Falling back to opaque background.");
+                }
+            }
+
             use tauri::menu::{Menu, MenuItem};
             use tauri::tray::TrayIconBuilder;
 
