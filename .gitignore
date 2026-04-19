@@ -11,3 +11,6 @@ vite.config.ts.timestamp-*
 /dist
 /src-tauri/target
 src-tauri/native/*.dll
+
+# Bundled third-party installer — fetched manually before each build.
+src-tauri/installers/*.exe
