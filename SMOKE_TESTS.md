@@ -31,3 +31,33 @@ Run before tagging an MVP release. All items must pass manually.
 ## Tray
 - [ ] Tray icon visible in notification area
 - [ ] Right-click -> "Salir" exits the app cleanly
+
+---
+
+## Plan 2 additions
+
+### Apps provider
+- [ ] Typing the name of a Start Menu shortcut (e.g. "notepad", "calculator", "paint") returns it with an "App" badge
+- [ ] Typing "calc" returns the UWP Calculator and launches it with Enter
+- [ ] Mixed results: typing a common term (e.g. "word") returns both apps and files
+
+### Frequency
+- [ ] Launching the same app 3 times in a row, then typing 1 letter of its name, puts it at the top
+- [ ] Opening the launcher with NO query shows the most-used items (after some launches have happened)
+- [ ] `%LocalAppData%\elBuscador\frequency.json` exists and contains non-zero counts after a few launches
+
+### Theme
+- [ ] With Windows in dark mode, the launcher is dark (near-black acrylic)
+- [ ] Toggling Windows to light mode live (Settings → Personalization → Colors) updates the launcher without restart
+- [ ] Text is legible in both modes
+
+### Acrylic blur
+- [ ] The launcher background is translucent — you can faintly see the desktop through it
+- [ ] On older hardware or Windows builds without acrylic support, it falls back to opaque without crashing
+
+### Multi-monitor
+- [ ] With two monitors connected, moving the mouse to the second monitor and pressing the hotkey opens the overlay on that monitor
+- [ ] Dock / undock a laptop — the overlay repositions correctly on subsequent opens
+
+### Regressions
+- [ ] All Plan 1 smoke tests still pass
