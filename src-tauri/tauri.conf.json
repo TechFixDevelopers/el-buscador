@@ -48,8 +48,7 @@
       "icons/icon.ico"
     ],
     "resources": [
-      "native/Everything64.dll",
-      "installers/Everything-Setup.exe"
+      "native/Everything64.dll"
     ],
     "windows": {
       "nsis": {
