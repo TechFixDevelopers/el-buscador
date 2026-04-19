@@ -1,1 +1,3 @@
-//! Concrete Provider implementations (files, apps).
+//! Concrete Provider implementations.
+
+pub mod files;
