@@ -14,3 +14,7 @@ src-tauri/native/*.dll
 
 # Bundled third-party installer — fetched manually before each build.
 src-tauri/installers/*.exe
+
+# The built NSIS installer copied next to the wrapper scripts for local testing.
+# Keep the .cmd / .ps1 / README.md wrappers in git; never commit the binary.
+scripts/elbuscador_*_x64-setup.exe
