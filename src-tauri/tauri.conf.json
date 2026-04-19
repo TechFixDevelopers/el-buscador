@@ -12,9 +12,19 @@
   "app": {
     "windows": [
       {
-        "title": "elbuscador",
-        "width": 800,
-        "height": 600
+        "label": "main",
+        "title": "elBuscador",
+        "width": 720,
+        "height": 480,
+        "resizable": false,
+        "fullscreen": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "center": true,
+        "shadow": true
       }
     ],
     "security": {
