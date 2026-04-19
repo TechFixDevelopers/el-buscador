@@ -3,6 +3,7 @@ pub mod search;
 pub mod providers;
 pub mod launcher;
 pub mod hotkey;
+pub mod state;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
@@ -17,6 +18,33 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
+            use std::sync::Arc;
+            use crate::providers::files::FileProvider;
+            use crate::search::orchestrator::Orchestrator;
+            use crate::search::session::SearchSession;
+            use crate::launcher::executor::Executor;
+            use crate::state::AppState;
+            use tauri::Manager;
+
+            // Bundled path (release) → fallback to project-relative path (dev).
+            // resource_dir() returns Result<PathBuf> in Tauri 2; .ok() gives Option<PathBuf>.
+            let resource_dll = app.path()
+                .resource_dir()
+                .ok()
+                .map(|r| r.join("native").join("Everything64.dll"))
+                .filter(|p| p.exists());
+            let dev_dll = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("native")
+                .join("Everything64.dll");
+            let dll_path = resource_dll.unwrap_or(dev_dll);
+
+            let file_provider = Arc::new(FileProvider::new(&dll_path).expect("init FileProvider"));
+            let orchestrator = Arc::new(Orchestrator::new(vec![file_provider]));
+            let session = Arc::new(SearchSession::new(orchestrator));
+            let executor = Executor::new();
+
+            app.manage(AppState { session, executor });
+
             use tauri::menu::{Menu, MenuItem};
             use tauri::tray::TrayIconBuilder;
 

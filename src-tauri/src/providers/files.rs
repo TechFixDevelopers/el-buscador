@@ -1,4 +1,13 @@
 //! File search provider backed by Everything SDK.
+//!
+//! # Send + Sync note
+//!
+//! `libloading::Library` is NOT `Send` on Windows, which propagates through
+//! `EverythingDll` → `EverythingClient` → `FileProvider`.  The `Provider`
+//! trait requires `Send + Sync`, so we wrap the client in a
+//! `tokio::sync::Mutex`.  The `SearchSession` layer already serialises
+//! concurrent callers to one query at a time; this inner Mutex is therefore
+//! a defensive belt-and-suspenders measure, not a performance concern.
 
 use crate::everything::client::EverythingClient;
 use crate::everything::ffi::FfiError;
@@ -7,18 +16,18 @@ use crate::search::result::{ResultKind, SearchResult};
 use async_trait::async_trait;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 const RESULT_LIMIT: usize = 50;
 
-#[derive(Debug)]
 pub struct FileProvider {
-    client: EverythingClient,
+    client: Mutex<EverythingClient>,
 }
 
 impl FileProvider {
     pub fn new(dll_path: impl AsRef<Path>) -> Result<Self, FfiError> {
-        Ok(Self { client: EverythingClient::new(dll_path)? })
+        Ok(Self { client: Mutex::new(EverythingClient::new(dll_path)?) })
     }
 }
 
@@ -34,10 +43,12 @@ impl Provider for FileProvider {
         if token.is_cancelled() {
             return Vec::new();
         }
-        let hits = match self.client.search(&query, RESULT_LIMIT) {
+        let client = self.client.lock().await;
+        let hits = match client.search(&query, RESULT_LIMIT) {
             Ok(h) => h,
             Err(_) => return Vec::new(),
         };
+        drop(client);
         if token.is_cancelled() {
             return Vec::new();
         }
