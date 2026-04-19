@@ -8,3 +8,7 @@ export async function search(query: string): Promise<SearchResult[]> {
 export async function launch(path: string): Promise<void> {
   await invoke('launch', { path });
 }
+
+export async function hideWindow(): Promise<void> {
+  await invoke('hide_window');
+}

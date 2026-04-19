@@ -65,6 +65,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             crate::commands::search,
             crate::commands::launch,
+            crate::commands::hide_window,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

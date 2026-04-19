@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { search, launch } from '$lib/ipc';
+  import { search, launch, hideWindow } from '$lib/ipc';
   import type { SearchResult } from '$lib/types';
 
   let query = $state('');
@@ -37,7 +37,18 @@
           console.error('launch failed', err);
         }
       }
+      await hideWindow();
+      resetState();
+    } else if (e.key === 'Escape') {
+      await hideWindow();
+      resetState();
     }
+  }
+
+  function resetState() {
+    query = '';
+    results = [];
+    selected = 0;
   }
 </script>
 

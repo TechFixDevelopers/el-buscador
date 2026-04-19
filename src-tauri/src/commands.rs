@@ -4,7 +4,7 @@ use crate::search::ranker::Ranker;
 use crate::search::result::SearchResult;
 use crate::state::AppState;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 const RESULT_LIMIT: usize = 50;
 
@@ -21,4 +21,12 @@ pub async fn search(query: String, state: State<'_, AppState>) -> Result<Vec<Sea
 #[tauri::command]
 pub async fn launch(path: String, state: State<'_, AppState>) -> Result<(), String> {
     state.executor.launch(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn hide_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("main") {
+        w.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
