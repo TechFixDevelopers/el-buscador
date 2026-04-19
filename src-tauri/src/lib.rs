@@ -15,6 +15,8 @@ pub fn run() {
         .setup(|app| {
             use std::sync::Arc;
             use crate::providers::files::FileProvider;
+            use crate::providers::apps::AppsProvider;
+            use crate::search::provider::Provider;
             use crate::search::orchestrator::Orchestrator;
             use crate::search::session::SearchSession;
             use crate::launcher::executor::Executor;
@@ -33,8 +35,11 @@ pub fn run() {
                 .join("Everything64.dll");
             let dll_path = resource_dll.unwrap_or(dev_dll);
 
-            let file_provider = Arc::new(FileProvider::new(&dll_path).expect("init FileProvider"));
-            let orchestrator = Arc::new(Orchestrator::new(vec![file_provider]));
+            let file_provider: Arc<dyn Provider> = Arc::new(
+                FileProvider::new(&dll_path).expect("init FileProvider")
+            );
+            let apps_provider: Arc<dyn Provider> = Arc::new(AppsProvider::new());
+            let orchestrator = Arc::new(Orchestrator::new(vec![file_provider, apps_provider]));
             let session = Arc::new(SearchSession::new(orchestrator));
             let executor = Executor::new();
 
