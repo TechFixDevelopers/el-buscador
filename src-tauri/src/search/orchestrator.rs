@@ -74,6 +74,7 @@ mod tests {
         assert_eq!(results.len(), 3);
     }
 
+    /// Verifies that cancelling the token before provider completes yields no results.
     #[tokio::test]
     async fn cancelled_query_returns_empty() {
         use std::sync::atomic::{AtomicBool, Ordering};
