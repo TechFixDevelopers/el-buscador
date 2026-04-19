@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod everything;
 pub mod frequency;
+pub mod icons;
 pub mod search;
 pub mod providers;
 pub mod launcher;
@@ -38,10 +39,12 @@ pub fn run() {
                 .join("Everything64.dll");
             let dll_path = resource_dll.unwrap_or(dev_dll);
 
+            let icons = Arc::new(crate::icons::IconCache::new());
+
             let file_provider: Arc<dyn Provider> = Arc::new(
-                FileProvider::new(&dll_path).expect("init FileProvider")
+                FileProvider::new(&dll_path, icons.clone()).expect("init FileProvider")
             );
-            let apps_provider: Arc<dyn Provider> = Arc::new(AppsProvider::new());
+            let apps_provider: Arc<dyn Provider> = Arc::new(AppsProvider::new(icons.clone()));
             let orchestrator = Arc::new(Orchestrator::new(vec![file_provider, apps_provider]));
             let session = Arc::new(SearchSession::new(orchestrator));
             let executor = Executor::new();
@@ -52,7 +55,7 @@ pub fn run() {
                 .join("frequency.json");
             let frequency = Arc::new(Mutex::new(FrequencyStore::load(&frequency_path)));
 
-            app.manage(AppState { session, executor, frequency, frequency_path });
+            app.manage(AppState { session, executor, frequency, frequency_path, icons: icons.clone() });
 
             use window_vibrancy::apply_acrylic;
 

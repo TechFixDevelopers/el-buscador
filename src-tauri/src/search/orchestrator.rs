@@ -62,6 +62,7 @@ mod tests {
             name: id.into(),
             path: id.into(),
             score: 1.0,
+            icon: None,
         }
     }
 
@@ -89,7 +90,14 @@ mod tests {
                     _ = t.cancelled() => Vec::new(),
                     _ = tokio::time::sleep(Duration::from_millis(500)) => {
                         self.ran.store(true, Ordering::SeqCst);
-                        vec![fake("late")]
+                        vec![SearchResult {
+                            id: "late".into(),
+                            kind: ResultKind::File,
+                            name: "late".into(),
+                            path: "late".into(),
+                            score: 1.0,
+                            icon: None,
+                        }]
                     }
                 }
             }

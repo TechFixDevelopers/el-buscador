@@ -1,5 +1,6 @@
 //! `AppsProvider` — implements the `Provider` trait over the cached Start Menu + UWP catalog.
 
+use crate::icons::IconCache;
 use crate::providers::apps::start_menu::{scan_start_menu, AppEntry, AppKind};
 use crate::providers::apps::uwp::scan_uwp;
 use crate::search::provider::Provider;
@@ -15,19 +16,16 @@ pub struct AppsProvider {
     /// Full catalog scanned once at construction. Re-scan would require a restart or
     /// a future "refresh" command — out of MVP scope.
     entries: Vec<AppEntry>,
+    icons: Arc<IconCache>,
 }
 
 impl AppsProvider {
     /// Build the provider by scanning both sources. Called once from Tauri setup.
-    pub fn new() -> Self {
+    pub fn new(icons: Arc<IconCache>) -> Self {
         let mut entries = scan_start_menu();
         entries.extend(scan_uwp());
-        Self { entries }
+        Self { entries, icons }
     }
-}
-
-impl Default for AppsProvider {
-    fn default() -> Self { Self::new() }
 }
 
 #[async_trait]
@@ -49,12 +47,17 @@ impl Provider for AppsProvider {
                 AppKind::Shortcut => "app:lnk:",
                 AppKind::Uwp => "app:uwp:",
             };
+            let icon = match entry.kind {
+                AppKind::Shortcut => self.icons.icon_for_lnk(&entry.launch_target).map(|a| (*a).clone()),
+                AppKind::Uwp => None, // UWP icon extraction deferred
+            };
             hits.push(SearchResult {
                 id: format!("{}{}", id_prefix, entry.launch_target),
                 kind: ResultKind::App,
                 name: entry.name.clone(),
                 path: entry.launch_target.clone(),
                 score: 0.0, // Ranker recomputes.
+                icon,
             });
             if hits.len() >= RESULT_LIMIT { break; }
         }
@@ -68,7 +71,8 @@ mod tests {
 
     #[tokio::test]
     async fn returns_results_matching_query() {
-        let provider = AppsProvider::new();
+        let icons = Arc::new(crate::icons::IconCache::new());
+        let provider = AppsProvider::new(icons);
         let results = provider.search(Arc::from("a"), CancellationToken::new()).await;
         assert!(!results.is_empty());
         assert!(results.iter().all(|r| matches!(r.kind, ResultKind::App)));
@@ -77,14 +81,16 @@ mod tests {
 
     #[tokio::test]
     async fn empty_query_returns_subset() {
-        let provider = AppsProvider::new();
+        let icons = Arc::new(crate::icons::IconCache::new());
+        let provider = AppsProvider::new(icons);
         let results = provider.search(Arc::from(""), CancellationToken::new()).await;
         assert!(results.len() <= RESULT_LIMIT);
     }
 
     #[tokio::test]
     async fn cancelled_returns_empty() {
-        let provider = AppsProvider::new();
+        let icons = Arc::new(crate::icons::IconCache::new());
+        let provider = AppsProvider::new(icons);
         let token = CancellationToken::new();
         token.cancel();
         let results = provider.search(Arc::from("anything"), token).await;
@@ -93,7 +99,8 @@ mod tests {
 
     #[test]
     fn name_is_apps() {
-        let provider = AppsProvider::new();
+        let icons = Arc::new(crate::icons::IconCache::new());
+        let provider = AppsProvider::new(icons);
         assert_eq!(provider.name(), "apps");
     }
 }

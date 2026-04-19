@@ -14,6 +14,8 @@ pub struct FrequencyEntry {
     pub name: String,
     pub path: String,
     pub kind: ResultKind,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -55,12 +57,14 @@ impl FrequencyStore {
             name: result.name.clone(),
             path: result.path.clone(),
             kind: result.kind.clone(),
+            icon: result.icon.clone(),
         });
         entry.count += 1;
         // Always refresh display info — cheap and prevents stale names.
         entry.name = result.name.clone();
         entry.path = result.path.clone();
         entry.kind = result.kind.clone();
+        entry.icon = result.icon.clone();
     }
 
     pub fn count(&self, id: &str) -> u32 {
@@ -88,6 +92,7 @@ impl FrequencyStore {
                 name: entry.name.clone(),
                 path: entry.path.clone(),
                 score: 1.0,
+                icon: entry.icon.clone(),
             })
             .collect()
     }
@@ -104,6 +109,7 @@ mod tests {
             name: name.into(),
             path: format!("/fake/{}", name),
             score: 0.0,
+            icon: None,
         }
     }
 

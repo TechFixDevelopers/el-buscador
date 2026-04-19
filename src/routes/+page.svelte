@@ -84,6 +84,11 @@
     {#each results as r, i (r.id)}
       <li class:selected={i === selected}>
         <div class="row">
+          {#if r.icon}
+            <img class="icon" src={r.icon} alt="" width="20" height="20" />
+          {:else}
+            <span class="icon-placeholder"></span>
+          {/if}
           <div class="text">
             <div class="name">{r.name}</div>
             <div class="path">{r.path}</div>
@@ -189,6 +194,16 @@
     background: var(--badge-bg);
     color: var(--badge-fg);
     flex-shrink: 0;
+  }
+  .icon, .icon-placeholder {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    image-rendering: -webkit-optimize-contrast;
+  }
+  .icon-placeholder {
+    display: inline-block;
+    opacity: 0;
   }
   .empty {
     color: var(--muted);

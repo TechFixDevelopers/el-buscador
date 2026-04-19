@@ -6,4 +6,5 @@ export interface SearchResult {
   name: string;
   path: string;
   score: number;
+  icon: string | null;
 }

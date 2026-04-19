@@ -11,6 +11,7 @@
 
 use crate::everything::client::EverythingClient;
 use crate::everything::ffi::FfiError;
+use crate::icons::IconCache;
 use crate::search::provider::Provider;
 use crate::search::result::{ResultKind, SearchResult};
 use async_trait::async_trait;
@@ -23,11 +24,15 @@ const RESULT_LIMIT: usize = 50;
 
 pub struct FileProvider {
     client: Mutex<EverythingClient>,
+    icons: Arc<IconCache>,
 }
 
 impl FileProvider {
-    pub fn new(dll_path: impl AsRef<Path>) -> Result<Self, FfiError> {
-        Ok(Self { client: Mutex::new(EverythingClient::new(dll_path)?) })
+    pub fn new(dll_path: impl AsRef<Path>, icons: Arc<IconCache>) -> Result<Self, FfiError> {
+        Ok(Self {
+            client: Mutex::new(EverythingClient::new(dll_path)?),
+            icons,
+        })
     }
 }
 
@@ -58,6 +63,18 @@ impl Provider for FileProvider {
             } else {
                 ResultKind::File
             };
+            let icon = match kind {
+                ResultKind::Folder => self.icons.icon_for_folder(),
+                ResultKind::File => {
+                    let ext = PathBuf::from(&hit.path)
+                        .extension()
+                        .and_then(|s| s.to_str())
+                        .map(|s| s.to_string())
+                        .unwrap_or_default();
+                    if ext.is_empty() { None } else { self.icons.icon_for_extension(&ext) }
+                }
+                _ => None,
+            };
             SearchResult {
                 id: format!("file:{}", hit.path),
                 kind,
@@ -65,6 +82,7 @@ impl Provider for FileProvider {
                 path: hit.path,
                 // Naive descending score by index — ranker will recompute.
                 score: 1.0 - (i as f32 / RESULT_LIMIT as f32),
+                icon: icon.map(|a| (*a).clone()),
             }
         }).collect()
     }

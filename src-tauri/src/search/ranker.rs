@@ -67,6 +67,7 @@ mod tests {
             name: name.into(),
             path: name.into(),
             score: 0.0,
+            icon: None,
         }
     }
 

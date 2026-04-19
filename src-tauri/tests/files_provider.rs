@@ -1,3 +1,4 @@
+use elbuscador_lib::icons::IconCache;
 use elbuscador_lib::providers::files::FileProvider;
 use elbuscador_lib::search::provider::Provider;
 use serial_test::serial;
@@ -14,7 +15,8 @@ fn dll_path() -> PathBuf {
 #[tokio::test]
 #[serial]
 async fn file_provider_returns_results() {
-    let provider = FileProvider::new(dll_path()).expect("init");
+    let icons = Arc::new(IconCache::new());
+    let provider = FileProvider::new(dll_path(), icons).expect("init");
     let results = provider.search(
         Arc::from("notepad"),
         CancellationToken::new(),

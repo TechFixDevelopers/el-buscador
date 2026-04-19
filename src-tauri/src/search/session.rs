@@ -59,6 +59,7 @@ mod tests {
                     name: q.to_string(),
                     path: q.to_string(),
                     score: 1.0,
+                    icon: None,
                 }]
             }
         }
