@@ -15,12 +15,15 @@
 
   ; --- Probe the registry for an existing Everything install.
   Var /GLOBAL EverythingAlreadyInstalled
+  Var /GLOBAL EverythingInstallLocation
   StrCpy $EverythingAlreadyInstalled "0"
+  StrCpy $EverythingInstallLocation ""
 
   ; HKLM: machine-wide
   ReadRegStr $0 HKLM "SOFTWARE\Everything" "InstallLocation"
   ${If} $0 != ""
     StrCpy $EverythingAlreadyInstalled "1"
+    StrCpy $EverythingInstallLocation $0
   ${EndIf}
 
   ; HKCU: per-user
@@ -28,6 +31,7 @@
     ReadRegStr $0 HKCU "SOFTWARE\Everything" "InstallLocation"
     ${If} $0 != ""
       StrCpy $EverythingAlreadyInstalled "1"
+      StrCpy $EverythingInstallLocation $0
     ${EndIf}
   ${EndIf}
 
@@ -36,10 +40,9 @@
   ${Else}
     DetailPrint "Instalando Everything (motor de busqueda)..."
 
-    ; The bundled EXE is shipped under <install_dir>\installers\ by tauri-bundler
-    ; because we declared it in tauri.conf.json's resources. At this point in
-    ; the installer flow, files have NOT been copied yet, so we extract it to
-    ; a temp path and execute from the source tree (compile-time File command).
+    ; The bundled EXE is embedded at NSIS compile-time via the File directive
+    ; (addressing the source tree), and extracted at install time to $PLUGINSDIR
+    ; (a scratch dir that the installer cleans up automatically on exit).
 
     SetOutPath "$PLUGINSDIR"
     File "/oname=Everything-Setup.exe" "${SRCTAURI_DIR}\installers\Everything-Setup.exe"
@@ -51,6 +54,23 @@
     ${EndIf}
 
     Delete "$PLUGINSDIR\Everything-Setup.exe"
+
+    ; Re-read InstallLocation after fresh install to find the Everything.exe.
+    ReadRegStr $EverythingInstallLocation HKLM "SOFTWARE\Everything" "InstallLocation"
+    ${If} $EverythingInstallLocation == ""
+      ReadRegStr $EverythingInstallLocation HKCU "SOFTWARE\Everything" "InstallLocation"
+    ${EndIf}
+  ${EndIf}
+
+  ; CRITICAL: ensure the user-mode Everything.exe is launched. The Everything
+  ; SDK (and therefore elBuscador) communicates with the USER-SESSION Everything
+  ; via window messages — NOT with the service. If Everything is installed in
+  ; service-only mode (which silent installs sometimes produce), no user-mode
+  ; window exists, IPC times out, and file search returns no results.
+  ; We fire and forget — the installer doesn't wait for Everything to exit.
+  ; The `-startup` flag starts Everything minimized to the tray without a window.
+  ${If} $EverythingInstallLocation != ""
+    Exec '"$EverythingInstallLocation\Everything.exe" -startup'
   ${EndIf}
 
   ; CRITICAL: restore OUTDIR to $INSTDIR before returning so tauri-bundler's
