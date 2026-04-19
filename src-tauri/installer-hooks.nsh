@@ -52,6 +52,12 @@
 
     Delete "$PLUGINSDIR\Everything-Setup.exe"
   ${EndIf}
+
+  ; CRITICAL: restore OUTDIR to $INSTDIR before returning so tauri-bundler's
+  ; subsequent `File "${MAINBINARYSRCPATH}"` writes to the install dir and not
+  ; to $PLUGINSDIR (which is cleaned on installer exit). Without this the main
+  ; binary silently never lands in %LocalAppData%\elbuscador\.
+  SetOutPath "$INSTDIR"
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
