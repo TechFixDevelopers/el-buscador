@@ -11,7 +11,8 @@ const RESULT_LIMIT: usize = 50;
 #[tauri::command]
 pub async fn search(query: String, state: State<'_, AppState>) -> Result<Vec<SearchResult>, String> {
     if query.trim().is_empty() {
-        return Ok(top_frequent(&state).await);
+        let freq = state.frequency.lock().await;
+        return Ok(freq.top_n(10));
     }
     let raw = state.session.search(Arc::from(query.as_str())).await;
     let freq = state.frequency.lock().await;
@@ -19,71 +20,14 @@ pub async fn search(query: String, state: State<'_, AppState>) -> Result<Vec<Sea
     Ok(ranker.rank(&query, raw, RESULT_LIMIT))
 }
 
-/// On empty query, return the top 10 most-frequently-launched items. If frequency
-/// store is empty (first run), return an empty list.
-async fn top_frequent(state: &State<'_, AppState>) -> Vec<SearchResult> {
-    let freq = state.frequency.lock().await;
-    let top = freq.top_n(10);
-    drop(freq);
-    top.into_iter()
-        .filter_map(|(id, _)| synthetic_result(&id))
-        .collect()
-}
-
-/// Reconstruct a minimal SearchResult from a known id.
-/// - `file:<path>` → File kind
-/// - `app:lnk:<path>` → App kind
-/// - `app:uwp:<aumid>` → App kind
-fn synthetic_result(id: &str) -> Option<SearchResult> {
-    use crate::search::result::ResultKind;
-    if let Some(path) = id.strip_prefix("file:") {
-        let name = std::path::Path::new(path)
-            .file_name()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| path.to_string());
-        return Some(SearchResult {
-            id: id.to_string(),
-            kind: ResultKind::File,
-            name,
-            path: path.to_string(),
-            score: 1.0,
-        });
-    }
-    if let Some(path) = id.strip_prefix("app:lnk:") {
-        let name = std::path::Path::new(path)
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| path.to_string());
-        return Some(SearchResult {
-            id: id.to_string(),
-            kind: ResultKind::App,
-            name,
-            path: path.to_string(),
-            score: 1.0,
-        });
-    }
-    if let Some(aumid) = id.strip_prefix("app:uwp:") {
-        let name = aumid.split('!').next().unwrap_or(aumid).to_string();
-        return Some(SearchResult {
-            id: id.to_string(),
-            kind: ResultKind::App,
-            name,
-            path: aumid.to_string(),
-            score: 1.0,
-        });
-    }
-    None
-}
-
 #[tauri::command]
 pub async fn launch(
-    id: String,
-    path: String,
+    result: SearchResult,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    state.executor.launch_by_id(&id, &path).map_err(|e| e.to_string())?;
+    state.executor.launch_by_id(&result.id, &result.path).map_err(|e| e.to_string())?;
     let mut freq = state.frequency.lock().await;
-    freq.increment(&id);
+    freq.record_launch(&result);
     freq.save(&state.frequency_path);
     Ok(())
 }

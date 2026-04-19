@@ -1,22 +1,28 @@
 //! Per-user launch frequency tracker — persists to `%LocalAppData%\elBuscador\frequency.json`.
 //!
-//! Used by the ranker to boost frequently launched items and by the empty-query path
-//! to show "most used" when the user opens the launcher with no input.
+//! Stores a full entry per id (name + path + kind + count) so we can reconstruct a
+//! full SearchResult for the empty-query "top frequent" view without losing display names.
 
+use crate::search::result::{ResultKind, SearchResult};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FrequencyEntry {
+    pub count: u32,
+    pub name: String,
+    pub path: String,
+    pub kind: ResultKind,
+}
+
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct FrequencyStore {
-    counts: HashMap<String, u32>,
+    entries: HashMap<String, FrequencyEntry>,
 }
 
 impl FrequencyStore {
-    /// Build an empty store.
-    pub fn empty() -> Self {
-        Self { counts: HashMap::new() }
-    }
+    pub fn empty() -> Self { Self { entries: HashMap::new() } }
 
     /// Load from `path`, returning an empty store if the file is missing or corrupt.
     pub fn load(path: &PathBuf) -> Self {
@@ -27,7 +33,6 @@ impl FrequencyStore {
         serde_json::from_slice(&bytes).unwrap_or_else(|_| Self::empty())
     }
 
-    /// Write to `path`. Creates parent directories if needed. Errors are logged to stderr.
     pub fn save(&self, path: &PathBuf) {
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
@@ -42,29 +47,49 @@ impl FrequencyStore {
         }
     }
 
-    /// Bump the counter for `id` by 1.
-    pub fn increment(&mut self, id: &str) {
-        *self.counts.entry(id.to_string()).or_insert(0) += 1;
+    /// Record a launch. Bumps count, refreshes name/path/kind so future top_n has
+    /// the latest display metadata (e.g. if a file was renamed).
+    pub fn record_launch(&mut self, result: &SearchResult) {
+        let entry = self.entries.entry(result.id.clone()).or_insert(FrequencyEntry {
+            count: 0,
+            name: result.name.clone(),
+            path: result.path.clone(),
+            kind: result.kind.clone(),
+        });
+        entry.count += 1;
+        // Always refresh display info — cheap and prevents stale names.
+        entry.name = result.name.clone();
+        entry.path = result.path.clone();
+        entry.kind = result.kind.clone();
     }
 
-    /// Look up the raw count for `id`.
     pub fn count(&self, id: &str) -> u32 {
-        self.counts.get(id).copied().unwrap_or(0)
+        self.entries.get(id).map(|e| e.count).unwrap_or(0)
     }
 
-    /// Return a normalized score in [0.0, 1.0]. Currently: `count / (count + 5)`.
-    /// This saturates — the first few launches matter a lot, then diminishes.
+    /// Normalized score in [0, 1): `count / (count + 5)`. Saturates — the first
+    /// few launches matter a lot, then diminishes.
     pub fn score(&self, id: &str) -> f32 {
         let c = self.count(id) as f32;
         c / (c + 5.0)
     }
 
-    /// Return up to `n` ids ordered by descending count.
-    pub fn top_n(&self, n: usize) -> Vec<(String, u32)> {
-        let mut v: Vec<(String, u32)> = self.counts.iter().map(|(k, v)| (k.clone(), *v)).collect();
-        v.sort_by(|a, b| b.1.cmp(&a.1));
-        v.truncate(n);
-        v
+    /// Return up to `n` full SearchResult entries ordered by descending count,
+    /// reconstructed from stored metadata. Each result gets score 1.0 so the
+    /// empty-query UI preserves their frequency-based order.
+    pub fn top_n(&self, n: usize) -> Vec<SearchResult> {
+        let mut v: Vec<(&String, &FrequencyEntry)> = self.entries.iter().collect();
+        v.sort_by(|a, b| b.1.count.cmp(&a.1.count));
+        v.into_iter()
+            .take(n)
+            .map(|(id, entry)| SearchResult {
+                id: id.clone(),
+                kind: entry.kind.clone(),
+                name: entry.name.clone(),
+                path: entry.path.clone(),
+                score: 1.0,
+            })
+            .collect()
     }
 }
 
@@ -72,12 +97,22 @@ impl FrequencyStore {
 mod tests {
     use super::*;
 
+    fn r(id: &str, name: &str, kind: ResultKind) -> SearchResult {
+        SearchResult {
+            id: id.into(),
+            kind,
+            name: name.into(),
+            path: format!("/fake/{}", name),
+            score: 0.0,
+        }
+    }
+
     #[test]
-    fn increment_then_count() {
+    fn record_launch_bumps_count() {
         let mut s = FrequencyStore::empty();
-        s.increment("a");
-        s.increment("a");
-        s.increment("b");
+        s.record_launch(&r("a", "Alpha", ResultKind::File));
+        s.record_launch(&r("a", "Alpha", ResultKind::File));
+        s.record_launch(&r("b", "Bravo", ResultKind::App));
         assert_eq!(s.count("a"), 2);
         assert_eq!(s.count("b"), 1);
         assert_eq!(s.count("c"), 0);
@@ -87,23 +122,26 @@ mod tests {
     fn score_is_monotonic_in_count() {
         let mut s = FrequencyStore::empty();
         assert_eq!(s.score("x"), 0.0);
-        s.increment("x");
+        s.record_launch(&r("x", "X", ResultKind::File));
         let s1 = s.score("x");
-        s.increment("x");
+        s.record_launch(&r("x", "X", ResultKind::File));
         let s2 = s.score("x");
         assert!(s1 > 0.0 && s2 > s1 && s2 < 1.0);
     }
 
     #[test]
-    fn top_n_orders_by_count_desc() {
+    fn top_n_preserves_display_name_and_kind() {
         let mut s = FrequencyStore::empty();
-        for _ in 0..3 { s.increment("a"); }
-        for _ in 0..5 { s.increment("b"); }
-        for _ in 0..1 { s.increment("c"); }
+        for _ in 0..3 { s.record_launch(&r("app:uwp:Calc!App", "Calculadora", ResultKind::App)); }
+        for _ in 0..5 { s.record_launch(&r("file:/tmp/x", "x.txt", ResultKind::File)); }
         let top = s.top_n(2);
         assert_eq!(top.len(), 2);
-        assert_eq!(top[0].0, "b");
-        assert_eq!(top[1].0, "a");
+        // highest count first
+        assert_eq!(top[0].id, "file:/tmp/x");
+        assert_eq!(top[0].name, "x.txt");
+        assert!(matches!(top[0].kind, ResultKind::File));
+        assert_eq!(top[1].name, "Calculadora", "should preserve UWP display name, not package id");
+        assert!(matches!(top[1].kind, ResultKind::App));
     }
 
     #[test]
@@ -111,14 +149,16 @@ mod tests {
         let tmp = std::env::temp_dir().join("elbuscador_freq_roundtrip.json");
         let _ = std::fs::remove_file(&tmp);
         let mut s = FrequencyStore::empty();
-        s.increment("alpha");
-        s.increment("alpha");
-        s.increment("beta");
+        s.record_launch(&r("alpha", "Alpha", ResultKind::File));
+        s.record_launch(&r("alpha", "Alpha", ResultKind::File));
+        s.record_launch(&r("beta", "Beta", ResultKind::App));
         s.save(&tmp);
         let loaded = FrequencyStore::load(&tmp);
         assert_eq!(loaded.count("alpha"), 2);
         assert_eq!(loaded.count("beta"), 1);
-        assert_eq!(loaded.count("missing"), 0);
+        let top = loaded.top_n(5);
+        assert_eq!(top[0].name, "Alpha");
+        assert!(matches!(top[0].kind, ResultKind::File));
         let _ = std::fs::remove_file(&tmp);
     }
 

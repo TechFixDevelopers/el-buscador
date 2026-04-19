@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn frequency_tiebreaks_equal_text_scores() {
         let mut freq = FrequencyStore::empty();
-        for _ in 0..10 { freq.increment("popular"); }
+        for _ in 0..10 { freq.record_launch(&r("popular", "foo")); }
         // Both items are exact matches for "foo" → equal text scores.
         let ranker = Ranker::with_frequency(&freq);
         let results = ranker.rank(
@@ -120,7 +120,7 @@ mod tests {
         // A perfect exact match should beat a substring match even if the substring
         // match has massive frequency — text is weighted 0.7, freq 0.3.
         let mut freq = FrequencyStore::empty();
-        for _ in 0..100 { freq.increment("used_often"); }
+        for _ in 0..100 { freq.record_launch(&r("used_often", "mybarfoothing")); }
         let ranker = Ranker::with_frequency(&freq);
         let results = ranker.rank(
             "foo",

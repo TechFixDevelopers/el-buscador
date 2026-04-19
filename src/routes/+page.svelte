@@ -43,7 +43,7 @@
       const r = results[selected];
       if (r) {
         try {
-          await launch(r.id, r.path);
+          await launch(r);
         } catch (err) {
           console.error('launch failed', err);
         }
@@ -111,7 +111,7 @@
 
   /* Light theme (default) — follows Windows system theme via prefers-color-scheme. */
   .root {
-    --bg: rgba(255, 255, 255, 0.75);
+    --bg: rgba(255, 255, 255, 0.35);
     --fg: #1a1a1a;
     --muted: #555;
     --border: rgba(0, 0, 0, 0.08);
@@ -131,7 +131,7 @@
 
   @media (prefers-color-scheme: dark) {
     .root {
-      --bg: rgba(30, 30, 30, 0.55);
+      --bg: rgba(30, 30, 30, 0.35);
       --fg: #f0f0f0;
       --muted: #aaa;
       --border: rgba(255, 255, 255, 0.08);
