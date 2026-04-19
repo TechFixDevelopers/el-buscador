@@ -22,6 +22,8 @@ pub fn run() {
             use crate::search::session::SearchSession;
             use crate::launcher::executor::Executor;
             use crate::state::AppState;
+            use crate::frequency::FrequencyStore;
+            use tokio::sync::Mutex;
             use tauri::Manager;
 
             // Bundled path (release) → fallback to project-relative path (dev).
@@ -44,7 +46,13 @@ pub fn run() {
             let session = Arc::new(SearchSession::new(orchestrator));
             let executor = Executor::new();
 
-            app.manage(AppState { session, executor });
+            let frequency_path = app.path()
+                .app_local_data_dir()
+                .expect("resolve LocalAppData dir")
+                .join("frequency.json");
+            let frequency = Arc::new(Mutex::new(FrequencyStore::load(&frequency_path)));
+
+            app.manage(AppState { session, executor, frequency, frequency_path });
 
             use tauri::menu::{Menu, MenuItem};
             use tauri::tray::TrayIconBuilder;
