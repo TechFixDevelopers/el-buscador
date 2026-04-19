@@ -7,6 +7,17 @@
   let selected = $state(0);
   let debounceHandle: ReturnType<typeof setTimeout> | null = null;
 
+  // Load frequent-on-open as the initial list.
+  $effect(() => {
+    (async () => {
+      try {
+        results = await search('');
+      } catch {
+        results = [];
+      }
+    })();
+  });
+
   $effect(() => {
     const q = query;
     if (debounceHandle) clearTimeout(debounceHandle);
@@ -32,7 +43,7 @@
       const r = results[selected];
       if (r) {
         try {
-          await launch(r.path);
+          await launch(r.id, r.path);
         } catch (err) {
           console.error('launch failed', err);
         }
@@ -50,6 +61,14 @@
     results = [];
     selected = 0;
   }
+
+  function kindBadge(kind: SearchResult['kind']): string {
+    switch (kind) {
+      case 'File':   return 'Archivo';
+      case 'Folder': return 'Carpeta';
+      case 'App':    return 'App';
+    }
+  }
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -57,19 +76,27 @@
 <div class="root">
   <input
     type="text"
-    placeholder="Buscar archivos..."
+    placeholder="Buscar archivos y aplicaciones..."
     bind:value={query}
     autofocus
   />
   <ul class="results">
     {#each results as r, i (r.id)}
       <li class:selected={i === selected}>
-        <div class="name">{r.name}</div>
-        <div class="path">{r.path}</div>
+        <div class="row">
+          <div class="text">
+            <div class="name">{r.name}</div>
+            <div class="path">{r.path}</div>
+          </div>
+          <span class="badge">{kindBadge(r.kind)}</span>
+        </div>
       </li>
     {/each}
     {#if query && results.length === 0}
       <li class="empty">No encontré nada para "{query}"</li>
+    {/if}
+    {#if !query && results.length === 0}
+      <li class="empty">Escribí algo para buscar...</li>
     {/if}
   </ul>
 </div>
@@ -81,9 +108,19 @@
     background: transparent;
     overflow: hidden;
   }
+
+  /* Light theme (default) — follows Windows system theme via prefers-color-scheme. */
   .root {
-    background: #1e1e1e;
-    color: #f0f0f0;
+    --bg: rgba(255, 255, 255, 0.75);
+    --fg: #1a1a1a;
+    --muted: #555;
+    --border: rgba(0, 0, 0, 0.08);
+    --selected: rgba(0, 120, 212, 0.12);
+    --badge-bg: rgba(0, 0, 0, 0.05);
+    --badge-fg: #444;
+
+    background: var(--bg);
+    color: var(--fg);
     border-radius: 12px;
     overflow: hidden;
     font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
@@ -91,10 +128,23 @@
     display: flex;
     flex-direction: column;
   }
+
+  @media (prefers-color-scheme: dark) {
+    .root {
+      --bg: rgba(30, 30, 30, 0.55);
+      --fg: #f0f0f0;
+      --muted: #aaa;
+      --border: rgba(255, 255, 255, 0.08);
+      --selected: rgba(255, 255, 255, 0.10);
+      --badge-bg: rgba(255, 255, 255, 0.08);
+      --badge-fg: #ccc;
+    }
+  }
+
   input {
     background: transparent;
     border: none;
-    border-bottom: 1px solid #333;
+    border-bottom: 1px solid var(--border);
     color: inherit;
     font-size: 18px;
     padding: 16px 20px;
@@ -112,18 +162,36 @@
     cursor: pointer;
   }
   .results li.selected {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--selected);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
   }
   .name { font-size: 14px; }
   .path {
     font-size: 11px;
-    opacity: 0.6;
+    color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .badge {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--badge-bg);
+    color: var(--badge-fg);
+    flex-shrink: 0;
+  }
   .empty {
-    opacity: 0.5;
+    color: var(--muted);
     padding: 16px 20px;
   }
 </style>
